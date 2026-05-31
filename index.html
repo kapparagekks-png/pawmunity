@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#ffffff">
+    <title>Pawmunity - Pet & Animal Community</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase v10 compat -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <!-- Stripe -->
+    <script src="https://js.stripe.com/v3/"></script>
+    <!-- EmailJS -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <!-- Cloudinary Upload Widget -->
+    <script src="https://widget.cloudinary.com/v2.0/global/all.js" type="text/javascript"></script>
+    <script>
+        tailwind.config = {
+            theme: { extend: {
+                fontFamily: { sans: ['-apple-system','BlinkMacSystemFont','Inter','ui-sans-serif','system-ui','sans-serif'], logo: ['"Grand Hotel"','cursive'] },
+                colors: { 'mac-active': '#007AFF' },
+                boxShadow: { 'glass': '0 8px 32px 0 rgba(31,38,135,0.15)', 'dock': '0 20px 40px rgba(0,0,0,0.2)' }
+            }}
+        }
+    </script>
+    <style>
+        body { background: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop') no-repeat center center fixed; background-size: cover; overscroll-behavior: none; }
+        .glass-sidebar { background: rgba(255,255,255,0.65); backdrop-filter: saturate(180%) blur(25px); -webkit-backdrop-filter: saturate(180%) blur(25px); border-right: 1px solid rgba(255,255,255,0.4); }
+        .glass-content { background: rgba(255,255,255,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .glass-dock { background: rgba(255,255,255,0.7); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .nav-item { position: relative; transition: all 0.2s ease; }
+        .nav-item:hover { background-color: rgba(0,0,0,0.05); }
+        .nav-item.active { background-color: rgba(0,0,0,0.1); color: #000; }
+        .nav-item.active i { color: #007AFF; }
+        .nav-item:active { transform: scale(0.98); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .story-ring { background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%); }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .tab-active { background: #111 !important; color: #fff !important; border-color: #111 !important; }
+        @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+        .fade-up { animation: fadeUp .3s ease forwards; }
+        #stripe-modal { display:none; position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.5); backdrop-filter:blur(6px); }
+        #stripe-modal.open { display:flex; align-items:center; justify-content:center; }
+        .spinner { width:22px;height:22px;border:3px solid #e5e7eb;border-top-color:#6d28d9;border-radius:50%;animation:spin .7s linear infinite;display:inline-block; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        .cloud-upload-btn { display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px;background:#f3f4f6;border:2px dashed #d1d5db;border-radius:12px;cursor:pointer;font-size:.875rem;color:#6b7280;transition:all .2s; }
+        .cloud-upload-btn:hover { background:#ede9fe;border-color:#7c3aed;color:#7c3aed; }
+        .cloud-upload-btn img { width:32px;height:32px;object-fit:cover;border-radius:6px; }
+    </style>
+</head>
+<body class="text-gray-900 font-sans h-[100dvh] flex overflow-hidden antialiased selection:bg-blue-200 selection:text-blue-900">
+
+<!-- ═══ DESKTOP SIDEBAR ═══════════════════════════════════════════ -->
+<aside id="app-sidebar" class="hidden md:flex flex-col w-[260px] glass-sidebar h-full pt-5 px-4 pb-6 justify-between z-20 shadow-glass">
+    <div>
+        <div class="px-3 mb-6 cursor-pointer" onclick="window.navigateTo('home')">
+            <span class="text-3xl font-logo text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-orange-500 select-none">Pawmunity</span>
+        </div>
+        <nav class="space-y-1">
+            <div onclick="window.navigateTo('home')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="home"><i class="fa-solid fa-house text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Home</span></div>
+            <div onclick="window.navigateTo('search')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="search"><i class="fa-solid fa-magnifying-glass text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Search</span></div>
+            <div onclick="window.navigateTo('explore')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="explore"><i class="fa-regular fa-compass text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Explore</span></div>
+            <div onclick="window.navigateTo('reels')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="reels"><i class="fa-solid fa-clapperboard text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Reels</span></div>
+            <div onclick="window.navigateTo('messages')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="messages"><div class="relative w-8 text-center"><i class="fa-regular fa-paper-plane text-lg text-gray-600"></i><div class="absolute -top-1 right-0 w-2 h-2 bg-red-500 rounded-full"></div></div><span class="ml-2 text-sm font-medium">Messages</span></div>
+            <div class="px-3 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider mt-4">Services</div>
+            <div onclick="window.navigateTo('vets')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="vets"><i class="fa-solid fa-user-doctor text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Meet Vet</span></div>
+            <div onclick="window.navigateTo('shop')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="shop"><i class="fa-solid fa-shop text-lg w-8 text-center text-gray-600"></i><span class="ml-2 text-sm font-medium">Buy Pet</span></div>
+            <div onclick="window.navigateTo('products')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="products">
+                <div class="relative w-8 text-center"><i class="fa-solid fa-bag-shopping text-lg text-gray-600"></i><span id="cart-badge-sidebar" class="hidden absolute -top-1 -right-1 bg-purple-500 text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span></div>
+                <span class="ml-2 text-sm font-medium">Pet Products</span>
+            </div>
+            <div class="px-3 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider mt-4">Account</div>
+            <div onclick="window.navigateTo('profile')" class="nav-item flex items-center p-2 rounded-md cursor-pointer" data-target="profile"><img id="sidebar-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" class="w-5 h-5 rounded-full mx-1.5 shadow-sm bg-white"><span class="ml-2 text-sm font-medium" id="sidebar-username">Profile</span></div>
+            <div onclick="window.openCreatePostModal()" class="nav-item flex items-center p-2 rounded-md cursor-pointer mt-4 bg-blue-50/50 hover:bg-blue-100/80"><i class="fa-solid fa-plus text-lg w-8 text-center text-blue-600"></i><span class="ml-2 text-sm font-bold text-blue-600">Create Post</span></div>
+        </nav>
+    </div>
+</aside>
+
+<!-- ═══ MAIN CONTENT ══════════════════════════════════════════ -->
+<main class="flex-1 h-full overflow-hidden relative">
+    <div class="h-full w-full glass-content overflow-y-auto overflow-x-hidden relative" id="main-scroll">
+
+        <!-- MOBILE HEADER -->
+        <header id="mobile-header" class="md:hidden sticky top-0 bg-white/70 backdrop-blur-xl border-b border-gray-200 z-30 px-4 h-[50px] flex items-center justify-between">
+            <span class="font-logo text-2xl mt-1 text-gray-800">Pawmunity</span>
+            <div class="flex gap-4 items-center">
+                <i class="fa-regular fa-heart text-xl text-gray-700"></i>
+                <div class="relative" onclick="window.navigateTo('messages')"><i class="fa-regular fa-paper-plane text-xl text-gray-700"></i><div class="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full border border-white"></div></div>
+            </div>
+        </header>
+
+        <div class="w-full max-w-[650px] mx-auto pt-4 md:pt-8 pb-32 md:pb-8 px-0 md:px-4">
+
+            <!-- PAGE: SIGNUP / LOGIN -->
+            <div id="page-signup" class="page-section">
+                <div class="bg-white/60 backdrop-blur-xl p-8 rounded-2xl shadow-sm border border-white min-h-[600px] flex flex-col items-center justify-center">
+                    <h2 class="text-5xl font-logo text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-orange-500 mb-2 p-1">Pawmunity</h2>
+                    <p class="text-gray-500 mb-8 text-sm" id="auth-subtitle">Select your account type to get started</p>
+                    <div id="role-selector" class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-3xl mb-8">
+                        <button onclick="window.selectRole('user')" class="role-card p-4 rounded-2xl bg-white border-2 border-blue-500 shadow-md flex flex-col items-center gap-3 transition-all transform scale-105" id="role-user"><div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-xl"><i class="fa-solid fa-user"></i></div><span class="font-bold text-gray-800 text-sm">Pet Owner</span></button>
+                        <button onclick="window.selectRole('vet')" class="role-card p-4 rounded-2xl bg-white border-2 border-transparent hover:border-green-400 hover:shadow-md flex flex-col items-center gap-3 transition-all text-gray-500" id="role-vet"><div class="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center text-green-600 text-xl"><i class="fa-solid fa-user-doctor"></i></div><span class="font-bold text-sm">Veterinarian</span></button>
+                        <button onclick="window.selectRole('breeder')" class="role-card p-4 rounded-2xl bg-white border-2 border-transparent hover:border-pink-400 hover:shadow-md flex flex-col items-center gap-3 transition-all text-gray-500" id="role-breeder"><div class="w-12 h-12 rounded-full bg-pink-100 flex items-center justify-center text-pink-600 text-xl"><i class="fa-solid fa-paw"></i></div><span class="font-bold text-sm">Pet Seller</span></button>
+                        <button onclick="window.selectRole('seller')" class="role-card p-4 rounded-2xl bg-white border-2 border-transparent hover:border-purple-400 hover:shadow-md flex flex-col items-center gap-3 transition-all text-gray-500" id="role-seller"><div class="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 text-xl"><i class="fa-solid fa-store"></i></div><span class="font-bold text-sm">Product Seller</span></button>
+                    </div>
+                    <div class="w-full max-w-md bg-white p-8 rounded-3xl shadow-xl border border-gray-100 relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" id="form-top-bar"></div>
+                        <form id="signup-form" onsubmit="event.preventDefault(); window.handleSignup();" class="space-y-4">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">First Name</label><input type="text" id="su-fname" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="John" required></div>
+                                <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Last Name</label><input type="text" id="su-lname" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="Doe" required></div>
+                            </div>
+                            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Username</label><div class="relative"><i class="fa-solid fa-at absolute left-4 top-3 text-gray-400"></i><input type="text" id="su-username" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="john_doe" required></div></div>
+                            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Email Address</label><div class="relative"><i class="fa-regular fa-envelope absolute left-4 top-3 text-gray-400"></i><input type="email" id="su-email" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="john@example.com" required></div></div>
+                            <div id="dynamic-signup-fields" class="space-y-4"></div>
+                            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Password</label><div class="relative"><i class="fa-solid fa-lock absolute left-4 top-3 text-gray-400"></i><input type="password" id="su-pass" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="••••••••" required></div></div>
+                            <button type="submit" id="signup-btn" class="w-full mt-2 bg-gray-900 text-white font-bold py-3.5 rounded-xl hover:bg-black transition shadow-lg flex items-center justify-center gap-2 group">Create Account <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i></button>
+                            <p class="text-center text-xs text-gray-400 mt-6">Already have an account? <a href="#" onclick="window.toggleAuthMode('login')" class="text-blue-600 font-bold hover:underline">Log in</a></p>
+                        </form>
+                        <form id="login-form" onsubmit="event.preventDefault(); window.handleLogin();" class="space-y-4 hidden">
+                            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Email Address</label><div class="relative"><i class="fa-regular fa-envelope absolute left-4 top-3 text-gray-400"></i><input type="email" id="li-email" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="john@example.com" required></div></div>
+                            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1 tracking-wider">Password</label><div class="relative"><i class="fa-solid fa-lock absolute left-4 top-3 text-gray-400"></i><input type="password" id="li-pass" class="w-full bg-gray-50 border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm font-medium" placeholder="••••••••" required></div></div>
+                            <button type="submit" id="login-btn" class="w-full mt-6 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-3.5 rounded-xl hover:shadow-xl transition flex items-center justify-center gap-2 group">Log In <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i></button>
+                            <p class="text-center text-xs text-gray-400 mt-6">Don't have an account? <a href="#" onclick="window.toggleAuthMode('signup')" class="text-blue-600 font-bold hover:underline">Sign up</a></p>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: HOME FEED -->
+            <div id="page-home" class="page-section hidden">
+                <div class="bg-white/50 border border-white/60 rounded-xl p-4 mb-6 overflow-x-auto hide-scrollbar shadow-sm">
+                    <div class="flex gap-4">
+                        <div class="flex flex-col items-center gap-1 cursor-pointer group" onclick="window.openCreatePostModal()">
+                            <div class="relative"><div class="w-[60px] h-[60px] rounded-full p-[2px] bg-white shadow-sm group-hover:scale-105 transition-transform border border-gray-200"><img id="story-self-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" class="w-full h-full rounded-full object-cover"></div><div class="absolute bottom-0 right-0 bg-blue-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs border-2 border-white"><i class="fa-solid fa-plus"></i></div></div>
+                            <span class="text-[11px] text-gray-600 font-medium">You</span>
+                        </div>
+                        <div id="stories-container" class="flex gap-4"></div>
+                    </div>
+                </div>
+                <div id="feed-container" class="flex flex-col gap-6"><div class="flex justify-center p-8"><i class="fa-solid fa-spinner fa-spin text-3xl text-gray-300"></i></div></div>
+            </div>
+
+            <!-- PAGE: EXPLORE -->
+            <div id="page-explore" class="page-section hidden px-1 md:px-0">
+                <div class="grid grid-cols-3 gap-1 rounded-xl overflow-hidden shadow-sm" id="explore-grid"></div>
+            </div>
+
+            <!-- PAGE: SEARCH -->
+            <div id="page-search" class="page-section hidden px-4 md:px-0">
+                <div class="bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-sm border border-white min-h-[60vh]">
+                    <div class="relative mb-6"><i class="fa-solid fa-magnifying-glass absolute left-4 top-3.5 text-gray-400"></i><input type="text" id="main-search-input" onkeyup="window.handleSearch(this.value)" placeholder="Search users, posts or tags…" class="w-full bg-white/70 border-none rounded-xl py-3 pl-12 pr-4 focus:ring-2 focus:ring-blue-500/30 text-sm shadow-inner placeholder-gray-400 outline-none"></div>
+                    <div id="search-recent" class="mb-6"><div class="flex justify-between items-center mb-4"><h3 class="font-bold text-gray-800">Recent Searches</h3></div><div class="space-y-4" id="search-recent-items"></div></div>
+                    <div id="search-results" class="hidden mb-6"><h3 class="font-bold text-gray-800 mb-4">Results</h3><div class="space-y-2" id="search-results-container"></div></div>
+                </div>
+            </div>
+
+            <!-- PAGE: REELS -->
+            <div id="page-reels" class="page-section hidden px-0">
+                <div class="h-[calc(100dvh-140px)] w-full bg-black md:rounded-2xl relative overflow-hidden flex items-center justify-center group">
+                    <img src="https://images.unsplash.com/photo-1591946614720-90a587da4a36?auto=format&fit=crop&q=80&w=600" class="w-full h-full object-cover opacity-80">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/60"></div>
+                    <i class="fa-solid fa-play text-white text-6xl opacity-0 group-hover:opacity-50 transition-opacity"></i>
+                    <div class="absolute bottom-8 right-4 flex flex-col gap-6 text-white items-center">
+                        <div class="flex flex-col items-center gap-1 cursor-pointer"><i class="fa-solid fa-heart text-2xl drop-shadow-md"></i><span class="text-xs font-bold">12.5k</span></div>
+                        <div class="flex flex-col items-center gap-1 cursor-pointer"><i class="fa-regular fa-comment-dots text-2xl drop-shadow-md"></i><span class="text-xs font-bold">452</span></div>
+                        <div class="flex flex-col items-center gap-1 cursor-pointer"><i class="fa-regular fa-paper-plane text-2xl drop-shadow-md"></i></div>
+                    </div>
+                    <div class="absolute bottom-8 left-4 right-16 text-white text-left"><div class="flex items-center gap-2 mb-2"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Buddy" class="w-8 h-8 rounded-full border border-white"><span class="font-bold text-sm">buddy_golden</span></div><p class="text-sm">Living my best life! 🎾 #doglife #goldenretriever</p></div>
+                </div>
+            </div>
+
+            <!-- PAGE: MESSAGES -->
+            <div id="page-messages" class="page-section hidden px-4 md:px-0">
+                <div class="bg-white/60 backdrop-blur-xl rounded-2xl shadow-sm border border-white h-full flex flex-col min-h-[600px] overflow-hidden relative">
+                    <div id="msg-list-view" class="flex flex-col h-full">
+                        <div class="p-4 border-b border-gray-200/50 flex justify-between items-center bg-white/40 rounded-t-2xl"><span class="font-bold text-lg text-gray-800">Messages</span><i class="fa-regular fa-pen-to-square text-xl text-gray-700 cursor-pointer"></i></div>
+                        <div class="flex-1 overflow-y-auto" id="messages-container"></div>
+                    </div>
+                    <div id="msg-thread-view" class="hidden flex-col h-full absolute inset-0 bg-white z-10">
+                        <div class="p-3 border-b border-gray-100 flex items-center justify-between bg-white/80 backdrop-blur-md"><div class="flex items-center gap-3"><button onclick="window.closeChat()" class="text-gray-500 hover:text-black p-1"><i class="fa-solid fa-arrow-left text-xl"></i></button><img id="thread-avatar" src="" class="w-8 h-8 rounded-full border border-gray-200"><div><h4 id="thread-name" class="font-bold text-sm text-gray-900">User</h4></div></div></div>
+                        <div id="thread-messages" class="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50"></div>
+                        <div class="p-3 bg-white border-t border-gray-100 flex items-center gap-2 pb-safe"><div class="flex-1 bg-gray-100 rounded-full px-4 py-2 flex items-center gap-2"><input type="text" id="dm-input" onkeydown="if(event.key==='Enter') window.sendDM()" placeholder="Message…" class="bg-transparent w-full outline-none text-sm"><button onclick="window.sendDM()" class="text-blue-500 font-bold text-sm">Send</button></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAGE: VETS -->
+            <div id="page-vets" class="page-section hidden px-4 md:px-0">
+                <div class="bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-sm border border-white min-h-[80vh]">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-3">
+                        <div><h2 class="text-2xl font-bold text-gray-800">Veterinarians</h2><p class="text-xs text-gray-500">Book appointments online</p></div>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto hide-scrollbar mb-4 pb-1">
+                        <button onclick="window.filterVetCat('all',this)" class="vet-cat-tab tab-active px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold whitespace-nowrap transition">All</button>
+                        <button onclick="window.filterVetCat('small',this)" class="vet-cat-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐕 Small Animal</button>
+                        <button onclick="window.filterVetCat('large',this)" class="vet-cat-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐄 Large Animal</button>
+                        <button onclick="window.filterVetCat('equine',this)" class="vet-cat-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐎 Equine</button>
+                        <button onclick="window.filterVetCat('exotic',this)" class="vet-cat-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🦜 Exotic</button>
+                        <button onclick="window.filterVetCat('emergency',this)" class="vet-cat-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🚨 Emergency</button>
+                    </div>
+                    <div class="flex gap-2 mb-5" id="vet-filters">
+                        <button onclick="window.sortVets('distance')" class="vet-sort-btn px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 transition">📍 Near Me</button>
+                        <button onclick="window.sortVets('rating')" class="vet-sort-btn px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 transition">⭐ Top Rated</button>
+                        <button onclick="window.sortVets('fee')" class="vet-sort-btn px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 transition">💰 Lowest Fee</button>
+                    </div>
+                    <div class="flex flex-col gap-3" id="vets-container"></div>
+                </div>
+            </div>
+
+            <!-- PAGE: SHOP (Buy Pet) -->
+            <div id="page-shop" class="page-section hidden px-4 md:px-0">
+                <div class="bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-sm border border-white">
+                    <div class="flex items-center justify-between mb-4"><h2 class="text-2xl font-bold text-gray-800">Pet Market</h2><span class="bg-pink-100 text-pink-600 text-xs font-bold px-2 py-1 rounded-full">🐾 Adopt & Buy</span></div>
+                    <div class="flex gap-2 overflow-x-auto hide-scrollbar mb-5 pb-1">
+                        <button onclick="window.filterShop('all',this)" class="shop-tab tab-active px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold whitespace-nowrap transition">All</button>
+                        <button onclick="window.filterShop('dogs',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐕 Dogs</button>
+                        <button onclick="window.filterShop('cats',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐈 Cats</button>
+                        <button onclick="window.filterShop('livestock',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐄 Livestock</button>
+                        <button onclick="window.filterShop('birds',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐦 Birds</button>
+                        <button onclick="window.filterShop('horses',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐎 Horses</button>
+                        <button onclick="window.filterShop('fish',this)" class="shop-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐟 Aquatic</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4" id="shop-container"></div>
+                </div>
+            </div>
+
+            <!-- PAGE: PRODUCTS -->
+            <div id="page-products" class="page-section hidden px-4 md:px-0">
+                <div class="bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-sm border border-white">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-2xl font-bold text-gray-800">Pet Products</h2>
+                        <button onclick="window.openCart()" class="relative flex items-center gap-2 bg-purple-600 text-white text-xs font-bold px-3 py-2 rounded-xl hover:bg-purple-700 transition">
+                            <i class="fa-solid fa-bag-shopping"></i> Cart
+                            <span id="cart-badge" class="hidden bg-white text-purple-600 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center">0</span>
+                        </button>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto hide-scrollbar mb-5 pb-1">
+                        <button onclick="window.filterProducts('all',this)" class="prod-tab tab-active px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold whitespace-nowrap transition">All</button>
+                        <button onclick="window.filterProducts('food',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🍖 Food</button>
+                        <button onclick="window.filterProducts('toys',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🎮 Toys</button>
+                        <button onclick="window.filterProducts('housing',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🏠 Housing</button>
+                        <button onclick="window.filterProducts('grooming',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">✂️ Grooming</button>
+                        <button onclick="window.filterProducts('farm',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🌾 Farm</button>
+                        <button onclick="window.filterProducts('aquatic',this)" class="prod-tab px-3 py-1.5 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-600 whitespace-nowrap transition">🐟 Aquatic</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4" id="products-container"></div>
+                </div>
+            </div>
+
+            <!-- PAGE: PROFILE -->
+            <div id="page-profile" class="page-section hidden">
+                <div class="bg-white/60 backdrop-blur-xl rounded-2xl shadow-sm border border-white px-6 pt-8 pb-4 mb-6 mx-4 md:mx-0">
+                    <div class="flex flex-row md:items-start gap-6 md:gap-8 mb-6">
+                        <div class="w-20 h-20 md:w-32 md:h-32 flex-shrink-0"><div class="w-full h-full rounded-full story-ring p-[3px] shadow-lg"><img id="profile-page-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" class="w-full h-full rounded-full border-2 border-white object-cover bg-white"></div></div>
+                        <div class="flex-1 flex flex-col gap-3">
+                            <div class="flex flex-col md:flex-row md:items-center gap-3">
+                                <h2 class="text-xl font-medium text-gray-900" id="profile-page-username">username</h2>
+                                <div class="flex gap-2">
+                                    <button class="bg-white border border-gray-200 shadow-sm px-4 py-1.5 rounded-md text-xs font-semibold hover:bg-gray-50" onclick="window.logout()">Log Out</button>
+                                    <button class="bg-white border border-gray-200 shadow-sm px-3 py-1.5 rounded-md text-xs font-semibold hover:bg-gray-50"><i class="fa-solid fa-gear"></i></button>
+                                </div>
+                            </div>
+                            <div class="hidden md:flex gap-6 text-sm"><div class="text-center"><div class="font-bold" id="profile-post-count">0</div><div class="text-gray-500 text-xs">posts</div></div><div class="text-center"><div class="font-bold">0</div><div class="text-gray-500 text-xs">followers</div></div><div class="text-center"><div class="font-bold">0</div><div class="text-gray-500 text-xs">following</div></div></div>
+                            <div class="hidden md:block text-sm"><div class="font-bold text-gray-900" id="profile-page-name">Full Name</div><div class="text-gray-600 text-xs" id="profile-page-bio">Member of Pawmunity.</div></div>
+                        </div>
+                    </div>
+                    <div class="md:hidden text-sm mb-4"><div class="font-bold text-gray-900" id="profile-page-name-mob">Full Name</div><div class="text-gray-600 text-xs" id="profile-page-bio-mob">Member of Pawmunity.</div></div>
+                </div>
+                <div class="grid grid-cols-3 gap-0.5 mx-4 md:mx-0" id="profile-grid"></div>
+                <p class="text-center text-xs text-gray-400 mt-6" id="profile-empty-msg" style="display:none">No posts yet. Share your first!</p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- DESKTOP SUGGESTIONS WIDGET -->
+    <div class="hidden xl:block absolute top-4 right-4 w-80 glass-content rounded-2xl p-6 border border-white/50 shadow-glass">
+        <span class="text-sm font-bold text-gray-500 block mb-4">Suggestions for you</span>
+        <div class="space-y-4" id="suggestions-container"></div>
+    </div>
+</main>
+
+<!-- MOBILE DOCK -->
+<nav id="mobile-dock" class="hidden fixed bottom-6 left-4 right-4 h-[65px] glass-dock rounded-2xl flex items-center justify-around px-2 z-50 shadow-dock pb-safe">
+    <button onclick="window.navigateTo('home')" class="nav-icon p-2 text-gray-500 transition-all" data-target="home"><i class="fa-solid fa-house text-2xl"></i></button>
+    <button onclick="window.navigateTo('explore')" class="nav-icon p-2 text-gray-500 transition-all" data-target="explore"><i class="fa-solid fa-magnifying-glass text-2xl"></i></button>
+    <button onclick="window.openCreatePostModal()" class="p-3 bg-blue-500 rounded-xl text-white shadow-lg hover:-translate-y-1 transition-transform"><i class="fa-solid fa-plus text-xl"></i></button>
+    <button onclick="window.navigateTo('vets')" class="nav-icon p-2 text-gray-500 transition-all" data-target="vets"><i class="fa-solid fa-user-doctor text-2xl"></i></button>
+    <button onclick="window.navigateTo('profile')" class="nav-icon p-2 transition-all" data-target="profile"><img id="dock-avatar" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Guest" class="w-7 h-7 rounded-full border border-gray-300 shadow-sm bg-white"></button>
+</nav>
+
+<!-- MODALS -->
+<!-- Create Post Modal -->
+<div id="create-post-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="window.closeCreatePostModal()"></div>
+    <div class="absolute bottom-0 md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:w-[450px] bg-white md:rounded-3xl rounded-t-3xl shadow-2xl p-6 transform transition-transform duration-300 translate-y-full md:translate-y-0" id="create-post-panel">
+        <div class="flex justify-between items-center mb-6"><h3 class="text-xl font-bold text-gray-800">Create New Post</h3><button onclick="window.closeCreatePostModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="space-y-4">
+            <div>
+                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-2">Photo</label>
+                <div id="cloud-upload-area">
+                    <button type="button" onclick="window.openCloudinaryWidget()" class="cloud-upload-btn" id="cloud-upload-btn">
+                        <i class="fa-solid fa-cloud-arrow-up text-lg"></i> <span id="cloud-btn-text">Upload Photo</span>
+                    </button>
+                </div>
+                <input type="hidden" id="cp-img">
+            </div>
+            <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Caption</label><textarea id="cp-caption" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-100 text-sm resize-none h-24" placeholder="Write a caption…"></textarea></div>
+            <button onclick="window.submitNewPost()" id="cp-btn" class="w-full mt-2 bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 transition shadow-lg flex items-center justify-center gap-2">Share Post <i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+</div>
+
+<!-- Pet Modal -->
+<div id="pet-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="window.closePetModal()"></div>
+    <div class="absolute bottom-0 md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:w-[450px] bg-white md:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] transform transition-transform duration-300 translate-y-full md:translate-y-0" id="pet-panel">
+        <div class="relative h-72 flex-shrink-0"><img id="pet-modal-img" src="" class="w-full h-full object-cover"><button onclick="window.closePetModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-black/30 text-white hover:bg-black/50 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button><span id="pet-modal-tag" class="absolute top-4 left-4 bg-black/50 backdrop-blur text-white text-xs font-bold px-3 py-1 rounded-full"></span></div>
+        <div class="p-6 overflow-y-auto bg-white flex-1">
+            <div class="flex justify-between items-start mb-1"><h3 id="pet-modal-name" class="text-3xl font-bold text-gray-900">Bella</h3><span id="pet-modal-price" class="text-2xl font-bold text-pink-600">$0</span></div>
+            <p id="pet-modal-breed" class="text-sm text-gray-400 mb-3"></p>
+            <p id="pet-modal-desc" class="text-sm text-gray-600 leading-relaxed mb-2"></p>
+            <p id="pet-modal-loc" class="text-xs text-gray-400"><i class="fa-solid fa-location-dot mr-1"></i><span></span></p>
+        </div>
+        <div class="p-4 border-t border-gray-100 bg-white pb-safe flex gap-3">
+            <button onclick="window.buyAction('pet')" class="flex-1 py-3.5 rounded-xl bg-black text-white text-sm font-bold hover:bg-gray-800 transition shadow-xl">🐾 Contact Seller</button>
+        </div>
+    </div>
+</div>
+
+<!-- Product Modal -->
+<div id="product-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="window.closeProductModal()"></div>
+    <div class="absolute bottom-0 md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:w-[450px] bg-white md:rounded-3xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] transform transition-transform duration-300 translate-y-full md:translate-y-0" id="product-panel">
+        <div class="relative h-64 flex-shrink-0 bg-gray-100"><img id="prod-modal-img" src="" class="w-full h-full object-cover"><button onclick="window.closeProductModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/80 text-gray-800 hover:bg-white flex items-center justify-center shadow-sm"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="p-6 overflow-y-auto bg-white flex-1">
+            <div class="flex justify-between items-start mb-2"><h3 id="prod-modal-name" class="text-2xl font-bold text-gray-900">Product</h3><div class="text-right"><span id="prod-modal-price" class="text-xl font-bold text-purple-600 block">$0</span><span id="prod-modal-original" class="text-xs text-gray-400 line-through"></span></div></div>
+            <div class="flex items-center gap-1 mb-3"><i class="fa-solid fa-star text-yellow-400 text-sm"></i><span id="prod-modal-rating" class="text-sm text-gray-600 font-medium"></span></div>
+            <p id="prod-modal-desc" class="text-sm text-gray-600 leading-relaxed"></p>
+        </div>
+        <div class="p-4 border-t border-gray-100 bg-white pb-safe">
+            <button onclick="window.buyAction('product')" class="w-full py-3.5 rounded-xl bg-purple-600 text-white text-sm font-bold hover:bg-purple-700 transition shadow-lg shadow-purple-200">🛒 Add to Cart</button>
+        </div>
+    </div>
+</div>
+
+<!-- Booking Modal -->
+<div id="booking-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="window.closeBookingModal()"></div>
+    <div class="absolute bottom-0 md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:w-[400px] bg-white md:rounded-3xl rounded-t-3xl shadow-2xl p-6 transform transition-transform duration-300 translate-y-full md:translate-y-0" id="booking-panel">
+        <div class="flex justify-between items-start mb-6"><div><h3 class="text-xl font-bold text-gray-800">Book Appointment</h3><p class="text-sm text-gray-500" id="booking-vet-name">Dr. Sarah Miller</p></div><button onclick="window.closeBookingModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="mb-6"><label class="block text-xs font-bold text-gray-500 uppercase mb-2">Available Slots</label><div class="grid grid-cols-3 gap-2" id="booking-slots"></div></div>
+        <div class="flex justify-between items-center border-t border-gray-100 pt-4 pb-safe"><div><p class="text-xs text-gray-500">Consultation Fee</p><p class="text-xl font-bold text-gray-900" id="booking-fee">$50</p></div><button onclick="window.confirmBooking()" class="bg-black text-white px-8 py-3 rounded-xl font-bold hover:bg-gray-800 transition shadow-lg">Confirm</button></div>
+    </div>
+</div>
+
+<!-- Cart Drawer -->
+<div id="cart-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="window.closeCart()"></div>
+    <div class="absolute right-0 top-0 bottom-0 w-full md:w-[380px] bg-white shadow-2xl flex flex-col transform transition-transform duration-300 translate-x-full" id="cart-panel">
+        <div class="p-5 border-b border-gray-100 flex justify-between items-center"><h3 class="text-xl font-bold text-gray-800">🛒 My Cart</h3><button onclick="window.closeCart()" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark text-gray-500"></i></button></div>
+        <div class="flex-1 overflow-y-auto p-5" id="cart-items-container"><p class="text-center text-gray-400 mt-10">Your cart is empty</p></div>
+        <div class="p-5 border-t border-gray-100">
+            <div class="flex justify-between items-center mb-4"><span class="font-semibold text-gray-600">Total</span><span class="text-2xl font-bold text-gray-900" id="cart-total">$0.00</span></div>
+            <button onclick="window.checkout()" class="w-full py-3.5 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition">Checkout with Stripe</button>
+        </div>
+    </div>
+</div>
+
+<!-- Stripe Payment Modal -->
+<div id="stripe-modal">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 shadow-2xl relative">
+        <button onclick="document.getElementById('stripe-modal').classList.remove('open')" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark text-gray-500"></i></button>
+        <h3 class="text-xl font-bold text-gray-800 mb-1">Secure Checkout</h3>
+        <p class="text-xs text-gray-400 mb-5">Powered by Stripe · All major cards accepted</p>
+        <div id="stripe-card-element" class="bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 mb-4"></div>
+        <div id="stripe-errors" class="text-red-500 text-xs mb-3 hidden"></div>
+        <div class="flex justify-between items-center mb-4 text-sm"><span class="text-gray-600">Order Total</span><span class="font-bold text-gray-900" id="stripe-total-display">$0.00</span></div>
+        <button onclick="window.processStripePayment()" id="stripe-pay-btn" class="w-full py-3.5 bg-purple-600 text-white font-bold rounded-xl hover:bg-purple-700 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-lock text-xs"></i> Pay Now
+        </button>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div id="like-popup" class="fixed inset-0 pointer-events-none flex items-center justify-center z-50 hidden">
+    <div class="bg-white/90 backdrop-blur-md p-6 rounded-3xl shadow-2xl text-center" id="toast-content"><i class="fa-solid fa-heart text-red-500 text-6xl drop-shadow-lg"></i></div>
+</div>
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIG — replace all YOUR_* placeholders in SETUP.md
+// ═══════════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+    apiKey:            "YOUR_FIREBASE_API_KEY",
+    authDomain:        "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId:         "YOUR_PROJECT_ID",
+    storageBucket:     "YOUR_PROJECT_ID.appspot.com",
+    messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+    appId:             "YOUR_FIREBASE_APP_ID"
+};
+const STRIPE_PUBLIC_KEY    = "YOUR_STRIPE_PUBLIC_KEY";   // pk_live_... or pk_test_...
+const EMAILJS_SERVICE_ID   = "YOUR_EMAILJS_SERVICE_ID";
+const EMAILJS_TEMPLATE_ID  = "YOUR_EMAILJS_TEMPLATE_ID"; // booking confirmation template
+const EMAILJS_WELCOME_TID  = "YOUR_EMAILJS_WELCOME_TEMPLATE_ID";
+const EMAILJS_PUBLIC_KEY   = "YOUR_EMAILJS_PUBLIC_KEY";
+const CLOUDINARY_CLOUD     = "YOUR_CLOUDINARY_CLOUD_NAME";
+const CLOUDINARY_PRESET    = "YOUR_CLOUDINARY_UPLOAD_PRESET"; // unsigned preset
+
+// ═══════════════════════════════════════════════════════════════
+//  FIREBASE INIT
+// ═══════════════════════════════════════════════════════════════
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth();
+const db   = firebase.firestore();
+
+// EmailJS init
+emailjs.init(EMAILJS_PUBLIC_KEY);
+
+// Stripe init
+const stripe = Stripe(STRIPE_PUBLIC_KEY);
+let stripeElements, stripeCardElement;
+
+// ═══════════════════════════════════════════════════════════════
+//  SEED DATA
+// ═══════════════════════════════════════════════════════════════
+const SEED_POSTS = [
+    { user:"luna_the_cat",    avatar:"Luna",   image:"https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=700", likes:1245, caption:"Morning patrol complete 😼 #catsofinstagram #catlife", createdAt:Date.now()-3600000 },
+    { user:"buddy_golden",    avatar:"Buddy",  image:"https://images.unsplash.com/photo-1552053831-71594a27632d?w=700", likes:4892, caption:"SAND! EVERYWHERE! BEST DAY EVER! 🐾🏖️ #goldenretriever #beachdog", createdAt:Date.now()-7200000 },
+    { user:"farmer_marcus",   avatar:"Marcus", image:"https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=700", likes:892,  caption:"New arrivals on the farm! 🐄 Twin calves born this morning — both healthy and strong. #farmlife #cattle", createdAt:Date.now()-14400000 },
+    { user:"parrot_pete",     avatar:"Pete",   image:"https://images.unsplash.com/photo-1544473244-f7d56fc88e12?w=700", likes:2341, caption:"My African Grey finally said 'I love you' today 🥲🦜 #parrot #africangrey", createdAt:Date.now()-86400000 },
+    { user:"max_the_beagle",  avatar:"Max",    image:"https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=700", likes:3108, caption:"Found THE stick. This is MY stick. 🐶🌲 #beagle #dogsofinstagram", createdAt:Date.now()-172800000 },
+    { user:"horse_lover_jen", avatar:"Jen",    image:"https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=700", likes:5621, caption:"Sunset rides with my girl Bella 🐎🌅 #horse #equestrian", createdAt:Date.now()-259200000 },
+    { user:"goat_farm_co",    avatar:"GoatFarm",image:"https://images.unsplash.com/photo-1567270671170-f6119dc4a41f?w=700", likes:678, caption:"17 Boer goats and counting 🐐 #goats #farmlife", createdAt:Date.now()-345600000 },
+    { user:"dr_sarah_vet",    avatar:"Sarah",  image:"https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=700", likes:1890, caption:"Annual vaccinations save lives 🩺 Book your pet's checkup! #vetlife #pethealth", createdAt:Date.now()-432000000 },
+];
+const SEED_SHOP = [
+    { name:"Bella",breed:"Golden Retriever",age:"8 weeks",price:"$1,200",numPrice:1200,img:"https://images.unsplash.com/photo-1633722715463-d30f4f325e24?w=500",tag:"Puppy",category:"dogs",desc:"KC registered, vaccinated, microchipped. Parents on site.",location:"New York, NY" },
+    { name:"Oliver",breed:"British Shorthair",age:"2 years",price:"$350",numPrice:350,img:"https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=500",tag:"Adult",category:"cats",desc:"Calm and dignified. Neutered, vaccinated, house-trained.",location:"London, UK" },
+    { name:"Max",breed:"German Shepherd",age:"10 weeks",price:"$900",numPrice:900,img:"https://images.unsplash.com/photo-1589941013453-ec89f33b5e95?w=500",tag:"Puppy",category:"dogs",desc:"Purebred GSD puppy. Excellent temperament. Parents available.",location:"Austin, TX" },
+    { name:"Luna",breed:"Siamese Mix",age:"6 months",price:"$280",numPrice:280,img:"https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=500",tag:"Kitten",category:"cats",desc:"Blue-eyed Siamese kitten. Playful, affectionate. Litter trained.",location:"Miami, FL" },
+    { name:"Angus Breeding Pair",breed:"Black Angus Cattle",age:"2 years",price:"$3,400",numPrice:3400,img:"https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=500",tag:"Farm",category:"livestock",desc:"Healthy breeding pair. Vaccinated, dewormed, pregnancy-tested.",location:"Montana" },
+    { name:"Boer Goats ×4",breed:"Boer",age:"8 months",price:"$1,200",numPrice:1200,img:"https://images.unsplash.com/photo-1567270671170-f6119dc4a41f?w=500",tag:"Farm",category:"livestock",desc:"Four healthy Boer goats ready for breeding or meat production.",location:"Texas" },
+    { name:"Rhode Island Hens ×10",breed:"Rhode Island Red",age:"1 year",price:"$400",numPrice:400,img:"https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?w=500",tag:"Poultry",category:"livestock",desc:"Laying hens producing 8-9 eggs/day. Vaccinated and wormed.",location:"Ohio" },
+    { name:"Blue & Gold Macaw",breed:"Macaw",age:"2 years",price:"$1,800",numPrice:1800,img:"https://images.unsplash.com/photo-1522926193341-e9ffd686c60f?w=500",tag:"Exotic",category:"birds",desc:"Hand-tamed, talking Macaw. Includes large cage and 2 months feed.",location:"Miami, FL" },
+    { name:"Arabian Mare — Bella",breed:"Arabian",age:"5 years",price:"$18,000",numPrice:18000,img:"https://images.unsplash.com/photo-1597633125097-5a9961e1f03d?w=500",tag:"Horse",category:"horses",desc:"Competition-ready. Full bloodlines, excellent health record.",location:"Kentucky" },
+    { name:"Discus Fish Pair",breed:"Royal Blue Discus",age:"8 months",price:"$280",numPrice:280,img:"https://images.unsplash.com/photo-1571752726703-5e7d1f6a986d?w=500",tag:"Aquatic",category:"fish",desc:"Show-grade breeding pair. Fed live/frozen foods. Stunning coloration.",location:"Florida" },
+];
+const SEED_PRODUCTS = [
+    { name:"Luxury Orthopedic Dog Bed",price:"$45.00",numPrice:45,originalPrice:"$65.00",rating:"4.8",reviews:234,img:"https://images.unsplash.com/photo-1591946614720-90a587da4a36?w=500",category:"housing",desc:"Memory foam orthopedic bed. Machine washable. 3 sizes." },
+    { name:"Interactive Laser Cat Toy",price:"$12.99",numPrice:12.99,originalPrice:null,rating:"4.5",reviews:189,img:"https://images.unsplash.com/photo-1545249390-6bdfa286032f?w=500",category:"toys",desc:"Automatic laser toy with 5 random patterns. 2-hour auto-shutoff." },
+    { name:"Premium Grain-Free Dog Food 20kg",price:"$68.00",numPrice:68,originalPrice:"$85.00",rating:"4.9",reviews:512,img:"https://images.unsplash.com/photo-1589924691995-400dc9efd119?w=500",category:"food",desc:"High-protein grain-free formula. No artificial preservatives." },
+    { name:"5-Tier Cat Activity Tower",price:"$89.00",numPrice:89,originalPrice:null,rating:"4.6",reviews:301,img:"https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=500",category:"housing",desc:"5 levels with hammock, hideaway cave, and sisal scratching posts." },
+    { name:"Large Parrot Cage XL",price:"$125.00",numPrice:125,originalPrice:"$160.00",rating:"4.7",reviews:98,img:"https://images.unsplash.com/photo-1601758124510-52d02ddb7cbd?w=500",category:"housing",desc:"Powder-coated steel. Easy-clean slide-out tray. Includes perches." },
+    { name:"Livestock Mineral Supplement 10kg",price:"$34.00",numPrice:34,originalPrice:null,rating:"4.8",reviews:156,img:"https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=500",category:"farm",desc:"Essential vitamins & minerals for cattle, goats and sheep." },
+    { name:"Pro Dog Grooming Kit (8-piece)",price:"$28.00",numPrice:28,originalPrice:"$38.00",rating:"4.4",reviews:445,img:"https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?w=500",category:"grooming",desc:"Stainless brush, nail clippers, comb, scissors, ear drops." },
+    { name:"50L Aquarium Starter Kit",price:"$95.00",numPrice:95,originalPrice:null,rating:"4.7",reviews:87,img:"https://images.unsplash.com/photo-1544568100-847a948585b9?w=500",category:"aquatic",desc:"Complete kit: tank, filter, LED lighting, heater, thermometer." },
+    { name:"Premium Cat Wet Food ×24",price:"$32.00",numPrice:32,originalPrice:"$42.00",rating:"4.8",reviews:621,img:"https://images.unsplash.com/photo-1574158622682-e40e69881006?w=500",category:"food",desc:"Tuna & salmon pouches. Grain-free, high-protein. Vet recommended." },
+    { name:"Horse Feed Supplement 25kg",price:"$58.00",numPrice:58,originalPrice:null,rating:"4.9",reviews:73,img:"https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=500",category:"farm",desc:"High-energy performance blend for working and competition horses." },
+];
+const SEED_VETS = [
+    { id:"vet1",name:"Dr. Sarah Miller",specialty:"General Practitioner",clinic:"Paws & Claws Vet",rating:4.9,reviews:128,fee:50,distance:0.8,status:"Open",statusColor:"bg-green-500",img:"https://randomuser.me/api/portraits/women/44.jpg",slots:["09:00 AM","11:30 AM","02:00 PM","04:30 PM"],bio:"10+ years caring for dogs & cats. Specialises in preventive care.",category:"small" },
+    { id:"vet2",name:"Dr. James Chen",specialty:"Surgery Specialist",clinic:"City Vet Hospital",rating:4.8,reviews:84,fee:120,distance:2.1,status:"Closing Soon",statusColor:"bg-orange-500",img:"https://randomuser.me/api/portraits/men/32.jpg",slots:["10:00 AM","04:30 PM"],bio:"Board-certified surgeon. Orthopaedic and soft tissue surgery.",category:"small" },
+    { id:"vet3",name:"Dr. Aisha Okonkwo",specialty:"Large Animal & Livestock",clinic:"FarmCare Vet Services",rating:4.9,reviews:67,fee:80,distance:5.4,status:"Open",statusColor:"bg-green-500",img:"https://randomuser.me/api/portraits/women/29.jpg",slots:["08:00 AM","10:00 AM","02:00 PM"],bio:"15 years of farm animal care. Farm visits available.",category:"large" },
+    { id:"vet4",name:"Dr. Maria Santos",specialty:"Equine Specialist",clinic:"HorseWell Clinic",rating:5.0,reviews:45,fee:150,distance:8.2,status:"Open",statusColor:"bg-green-500",img:"https://randomuser.me/api/portraits/women/55.jpg",slots:["09:00 AM","01:00 PM","03:00 PM"],bio:"Competition horse specialist. Lameness evaluation, dentistry.",category:"equine" },
+    { id:"vet5",name:"Dr. Chen Wei",specialty:"Avian & Exotic Animals",clinic:"Exotic Pet Clinic",rating:4.7,reviews:112,fee:90,distance:3.5,status:"Open",statusColor:"bg-green-500",img:"https://randomuser.me/api/portraits/men/18.jpg",slots:["11:00 AM","02:30 PM","05:00 PM"],bio:"Specialist in birds, reptiles, rabbits, and all exotic species.",category:"exotic" },
+    { id:"vet6",name:"Dr. Elena Petrov",specialty:"Emergency & Critical Care",clinic:"24/7 PetER",rating:4.9,reviews:441,fee:200,distance:1.2,status:"24/7 Open",statusColor:"bg-green-500",img:"https://randomuser.me/api/portraits/women/62.jpg",slots:["Available Now","~1 hr wait","~2 hr wait"],bio:"Emergency and critical care for all species. No appointment needed.",category:"emergency" },
+];
+const EXPLORE_IMAGES = [
+    "https://images.unsplash.com/photo-1552053831-71594a27632d?w=400","https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=400",
+    "https://images.unsplash.com/photo-1587300003388-59208cc962cb?w=400","https://images.unsplash.com/photo-1500595046743-cd271d694d30?w=400",
+    "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=400","https://images.unsplash.com/photo-1574158622682-e40e69881006?w=400",
+    "https://images.unsplash.com/photo-1597633125097-5a9961e1f03d?w=400","https://images.unsplash.com/photo-1567270671170-f6119dc4a41f?w=400",
+    "https://images.unsplash.com/photo-1601758124510-52d02ddb7cbd?w=400","https://images.unsplash.com/photo-1545249390-6bdfa286032f?w=400",
+    "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?w=400","https://images.unsplash.com/photo-1583337130417-3346a1be7dee?w=400",
+    "https://images.unsplash.com/photo-1589924691995-400dc9efd119?w=400","https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=400",
+    "https://images.unsplash.com/photo-1568640347023-a616a30bc3bd?w=400","https://images.unsplash.com/photo-1571752726703-5e7d1f6a986d?w=400",
+    "https://images.unsplash.com/photo-1522926193341-e9ffd686c60f?w=400","https://images.unsplash.com/photo-1544568100-847a948585b9?w=400",
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  GLOBAL STATE
+// ═══════════════════════════════════════════════════════════════
+window.currentUser    = null;
+window.cachedPosts    = [];
+window.cachedShop     = [];
+window.cachedProducts = [];
+window.cachedVets     = SEED_VETS;
+window.selectedRole   = 'user';
+window._vetCatFilter  = 'all';
+window._vetSort       = null;
+window._shopFilter    = 'all';
+window._prodFilter    = 'all';
+window._currentPetId  = null;
+window._currentProdId = null;
+window._currentVetId  = null;
+window.cart           = JSON.parse(localStorage.getItem('pawmunity_cart') || '[]');
+
+// ═══════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════
+const timeAgo = ts => {
+    const s = Math.floor((Date.now()-ts)/1000);
+    if(s<60) return 'just now';
+    if(s<3600) return Math.floor(s/60)+'m ago';
+    if(s<86400) return Math.floor(s/3600)+'h ago';
+    return Math.floor(s/86400)+'d ago';
+};
+window.showToast = (html, ms=2200) => {
+    const p=document.getElementById('like-popup'), c=document.getElementById('toast-content');
+    if(c) c.innerHTML=html;
+    if(p) { p.classList.remove('hidden'); setTimeout(()=>p.classList.add('hidden'),ms); }
+};
+const setBtn = (id, html, disabled=false) => {
+    const b=document.getElementById(id); if(!b) return;
+    b.innerHTML=html; b.disabled=disabled;
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  FIRESTORE SEED — runs once if collections are empty
+// ═══════════════════════════════════════════════════════════════
+async function seedFirestore() {
+    try {
+        const postsSnap = await db.collection('posts').limit(1).get();
+        if(postsSnap.empty) {
+            const batch = db.batch();
+            SEED_POSTS.forEach(p => { const ref=db.collection('posts').doc(); batch.set(ref,{...p,seeded:true}); });
+            SEED_SHOP.forEach(s => { const ref=db.collection('shop').doc(); batch.set(ref,{...s,seeded:true}); });
+            SEED_PRODUCTS.forEach(p => { const ref=db.collection('products').doc(); batch.set(ref,{...p,seeded:true}); });
+            await batch.commit();
+            console.log('[Pawmunity] Firestore seeded.');
+        }
+    } catch(e) { console.warn('[Pawmunity] Seed skipped (offline or no Firebase config):', e.message); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CLOUDINARY UPLOAD
+// ═══════════════════════════════════════════════════════════════
+let cloudinaryWidget;
+window.openCloudinaryWidget = () => {
+    if(!cloudinaryWidget) {
+        cloudinaryWidget = cloudinary.createUploadWidget({
+            cloudName: CLOUDINARY_CLOUD,
+            uploadPreset: CLOUDINARY_PRESET,
+            sources: ['local','camera','url'],
+            cropping: true,
+            croppingAspectRatio: 1,
+            maxFileSize: 5000000,
+            styles: { palette: { window:"#FFFFFF", windowBorder:"#90A0B3", tabIcon:"#0078FF", menuIcons:"#5A616A", textDark:"#000000", textLight:"#FFFFFF", link:"#0078FF", action:"#FF620C", inActiveTabIcon:"#0E2F5A", error:"#F44235", inProgress:"#0078FF", complete:"#20B832", sourceBg:"#E4EBF1" } }
+        }, (error, result) => {
+            if(!error && result && result.event === 'success') {
+                const url = result.info.secure_url;
+                document.getElementById('cp-img').value = url;
+                document.getElementById('cloud-btn-text').textContent = 'Photo selected ✓';
+                const btn = document.getElementById('cloud-upload-btn');
+                btn.classList.add('border-green-400','bg-green-50','text-green-600');
+                btn.innerHTML = `<img src="${url}" class="w-8 h-8 rounded-md object-cover"><span>Photo selected ✓ (tap to change)</span>`;
+                btn.onclick = () => cloudinaryWidget.open();
+            }
+        });
+    }
+    cloudinaryWidget.open();
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  STRIPE CHECKOUT
+// ═══════════════════════════════════════════════════════════════
+window.checkout = () => {
+    if(!window.cart.length) return;
+    window.closeCart();
+    const total = window.cart.reduce((s,i) => s + i.numPrice * (i.qty||1), 0);
+    document.getElementById('stripe-total-display').textContent = '$' + total.toFixed(2);
+    const modal = document.getElementById('stripe-modal');
+    modal.classList.add('open');
+    if(!stripeElements) {
+        stripeElements = stripe.elements();
+        stripeCardElement = stripeElements.create('card', {
+            style: { base: { fontSize:'16px', color:'#1f2937', fontFamily:'Inter,sans-serif', '::placeholder':{color:'#9ca3af'} } }
+        });
+        stripeCardElement.mount('#stripe-card-element');
+        stripeCardElement.on('change', e => {
+            const err = document.getElementById('stripe-errors');
+            if(e.error) { err.textContent=e.error.message; err.classList.remove('hidden'); }
+            else err.classList.add('hidden');
+        });
+    }
+};
+
+window.processStripePayment = async () => {
+    const btn = document.getElementById('stripe-pay-btn');
+    btn.innerHTML = '<span class="spinner"></span> Processing…';
+    btn.disabled = true;
+    const total = window.cart.reduce((s,i) => s + i.numPrice * (i.qty||1), 0);
+    try {
+        // Call Netlify serverless function to create PaymentIntent
+        const res = await fetch('/.netlify/functions/create-payment-intent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount: Math.round(total * 100), currency: 'usd', items: window.cart })
+        });
+        const { clientSecret, error: serverError } = await res.json();
+        if(serverError) throw new Error(serverError);
+        const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+            payment_method: { card: stripeCardElement }
+        });
+        if(error) throw new Error(error.message);
+        if(paymentIntent.status === 'succeeded') {
+            // Save order to Firestore
+            if(window.currentUser) {
+                await db.collection('orders').add({
+                    userId: window.currentUser.uid,
+                    email: window.currentUser.email,
+                    username: window.currentUser.username,
+                    items: window.cart,
+                    total,
+                    paymentIntentId: paymentIntent.id,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            }
+            window.cart = [];
+            localStorage.removeItem('pawmunity_cart');
+            updateCartBadge();
+            document.getElementById('stripe-modal').classList.remove('open');
+            window.showToast('<i class="fa-solid fa-circle-check text-green-500 text-5xl"></i><p class="font-bold mt-2 text-gray-800">Payment Successful!</p><p class="text-xs text-gray-500 mt-1">Order confirmed 🎉</p>', 3000);
+        }
+    } catch(err) {
+        const errEl = document.getElementById('stripe-errors');
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+        btn.innerHTML = '<i class="fa-solid fa-lock text-xs"></i> Pay Now';
+        btn.disabled = false;
+    }
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  FIREBASE AUTH
+// ═══════════════════════════════════════════════════════════════
+window.handleSignup = async () => {
+    const btn = document.getElementById('signup-btn');
+    btn.innerHTML = '<span class="spinner"></span> Creating account…'; btn.disabled = true;
+    const email=document.getElementById('su-email').value.trim();
+    const pass=document.getElementById('su-pass').value;
+    const username=document.getElementById('su-username').value.trim().toLowerCase();
+    const firstName=document.getElementById('su-fname').value.trim();
+    const lastName=document.getElementById('su-lname').value.trim();
+    try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        const profileData = { uid:cred.user.uid, email, username, firstName, lastName, role:window.selectedRole, createdAt:firebase.firestore.FieldValue.serverTimestamp() };
+        await db.collection('users').doc(cred.user.uid).set(profileData);
+        // Send welcome email
+        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_WELCOME_TID, { to_name: firstName, to_email: email, username }).catch(()=>{});
+        window.currentUser = {...profileData, uid: cred.user.uid};
+        onLoginSuccess();
+    } catch(e) {
+        window.showToast(`<i class="fa-solid fa-circle-exclamation text-red-500 text-4xl"></i><p class="text-sm font-bold mt-2 text-gray-800">${e.message}</p>`, 3000);
+        btn.innerHTML='Create Account <i class="fa-solid fa-arrow-right"></i>'; btn.disabled=false;
+    }
+};
+
+window.handleLogin = async () => {
+    const btn = document.getElementById('login-btn');
+    btn.innerHTML = '<span class="spinner"></span> Logging in…'; btn.disabled = true;
+    try {
+        const email=document.getElementById('li-email').value.trim();
+        const pass=document.getElementById('li-pass').value;
+        const cred = await auth.signInWithEmailAndPassword(email, pass);
+        const snap = await db.collection('users').doc(cred.user.uid).get();
+        window.currentUser = snap.exists ? { uid:cred.user.uid, ...snap.data() } : { uid:cred.user.uid, email, username:email.split('@')[0], firstName:'User', lastName:'', role:'user' };
+        onLoginSuccess();
+    } catch(e) {
+        window.showToast(`<i class="fa-solid fa-circle-exclamation text-red-500 text-4xl"></i><p class="text-sm font-bold mt-2 text-gray-800">${e.message}</p>`, 3000);
+        btn.innerHTML='Log In <i class="fa-solid fa-arrow-right"></i>'; btn.disabled=false;
+    }
+};
+
+window.logout = async () => {
+    await auth.signOut();
+    window.currentUser = null;
+    window.cachedPosts = [];
+    document.getElementById('app-sidebar').classList.add('hidden');
+    document.getElementById('mobile-dock').classList.add('hidden');
+    document.getElementById('mobile-header').classList.add('hidden');
+    showAllPages(false);
+    document.getElementById('page-signup').classList.remove('hidden');
+};
+
+// Auth state observer — restores session on reload
+auth.onAuthStateChanged(async (user) => {
+    if(user) {
+        const snap = await db.collection('users').doc(user.uid).get();
+        window.currentUser = snap.exists ? { uid:user.uid, ...snap.data() } : { uid:user.uid, email:user.email, username:user.email.split('@')[0], firstName:'User', lastName:'', role:'user' };
+        onLoginSuccess();
+    } else {
+        startApp();
+    }
+});
+
+function onLoginSuccess() {
+    const u = window.currentUser;
+    document.getElementById('sidebar-username').textContent = u.username;
+    document.getElementById('sidebar-avatar').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`;
+    document.getElementById('dock-avatar').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`;
+    document.getElementById('story-self-avatar').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`;
+    document.getElementById('app-sidebar').classList.remove('hidden');
+    document.getElementById('mobile-dock').classList.remove('hidden');
+    document.getElementById('mobile-header').classList.remove('hidden');
+    showAllPages(false);
+    seedFirestore().then(() => {
+        loadPosts();
+        loadShop();
+        loadProducts();
+    });
+    renderStories();
+    renderExplore();
+    renderSuggestions();
+    renderMessages();
+    renderVets();
+    renderSearchRecent();
+    updateCartBadge();
+    navigateTo('home');
+}
+
+function showAllPages(show) {
+    document.querySelectorAll('.page-section').forEach(p => show ? p.classList.remove('hidden') : p.classList.add('hidden'));
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FIRESTORE: POSTS (real-time listener)
+// ═══════════════════════════════════════════════════════════════
+let postsUnsubscribe = null;
+function loadPosts() {
+    if(postsUnsubscribe) postsUnsubscribe();
+    postsUnsubscribe = db.collection('posts')
+        .orderBy('createdAt','desc')
+        .limit(30)
+        .onSnapshot(snap => {
+            window.cachedPosts = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+            renderFeed();
+        }, err => {
+            console.warn('Posts load error:', err);
+            window.cachedPosts = SEED_POSTS;
+            renderFeed();
+        });
+}
+
+async function loadShop() {
+    try {
+        const snap = await db.collection('shop').get();
+        window.cachedShop = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    } catch(e) { window.cachedShop = SEED_SHOP; }
+    renderShop();
+}
+
+async function loadProducts() {
+    try {
+        const snap = await db.collection('products').get();
+        window.cachedProducts = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+    } catch(e) { window.cachedProducts = SEED_PRODUCTS; }
+    renderProducts();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════════
+window.navigateTo = (page) => {
+    document.querySelectorAll('.page-section').forEach(p => p.classList.add('hidden'));
+    const el = document.getElementById('page-'+page);
+    if(el) { el.classList.remove('hidden'); el.classList.add('fade-up'); setTimeout(()=>el.classList.remove('fade-up'),400); }
+    document.querySelectorAll('.nav-item,.nav-icon').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll(`[data-target="${page}"]`).forEach(n => n.classList.add('active'));
+    document.getElementById('main-scroll')?.scrollTo(0,0);
+    if(page==='profile') updateProfilePage();
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  AUTH UI
+// ═══════════════════════════════════════════════════════════════
+window.selectRole = (role) => {
+    window.selectedRole = role;
+    const colors={user:'blue',vet:'green',breeder:'pink',seller:'purple'};
+    document.querySelectorAll('.role-card').forEach(c => {
+        c.className='role-card p-4 rounded-2xl bg-white border-2 border-transparent hover:shadow-md flex flex-col items-center gap-3 transition-all text-gray-500';
+    });
+    const sel=document.getElementById('role-'+role);
+    if(sel) sel.className=`role-card p-4 rounded-2xl bg-white border-2 border-${colors[role]}-500 shadow-md flex flex-col items-center gap-3 transition-all transform scale-105`;
+};
+window.toggleAuthMode = (mode) => {
+    document.getElementById('signup-form').classList.toggle('hidden', mode==='login');
+    document.getElementById('login-form').classList.toggle('hidden', mode==='signup');
+    document.getElementById('role-selector').classList.toggle('hidden', mode==='login');
+    document.getElementById('auth-subtitle').textContent = mode==='login' ? 'Welcome back to Pawmunity' : 'Select your account type to get started';
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  FEED
+// ═══════════════════════════════════════════════════════════════
+function renderFeed() {
+    const c=document.getElementById('feed-container'); if(!c) return;
+    if(!window.cachedPosts.length) { c.innerHTML='<div class="text-center py-12 text-gray-400">No posts yet. Be the first!</div>'; return; }
+    const liked = JSON.parse(localStorage.getItem('pawmunity_likes_'+(window.currentUser?.username||''))||'[]');
+    c.innerHTML = window.cachedPosts.map(p => `
+        <div class="bg-white/60 backdrop-blur-xl rounded-2xl overflow-hidden border border-white/50 shadow-sm fade-up">
+            <div class="flex items-center gap-3 p-4">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${p.avatar||p.user}" class="w-9 h-9 rounded-full border border-gray-100 shadow-sm bg-white">
+                <div><p class="font-bold text-sm text-gray-900">${p.user}</p><p class="text-xs text-gray-400">${timeAgo(p.createdAt?.toDate?.() ? p.createdAt.toDate().getTime() : (p.createdAt||0))}</p></div>
+                <i class="fa-solid fa-ellipsis text-gray-400 ml-auto cursor-pointer"></i>
+            </div>
+            ${p.image ? `<img src="${p.image}" class="w-full aspect-square object-cover" onerror="this.style.display='none'" loading="lazy">` : ''}
+            <div class="p-4">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="flex gap-5">
+                        <button onclick="window.toggleLike('${p.id}')" class="flex items-center gap-1.5 group">
+                            <i class="fa-${liked.includes(p.id)?'solid text-red-500':'regular text-gray-700'} fa-heart text-2xl group-hover:scale-110 transition-transform" id="heart-${p.id}"></i>
+                        </button>
+                        <i class="fa-regular fa-comment-dots text-2xl text-gray-700 cursor-pointer"></i>
+                        <i class="fa-regular fa-paper-plane text-2xl text-gray-700 cursor-pointer"></i>
+                    </div>
+                    <i class="fa-regular fa-bookmark text-2xl text-gray-700 cursor-pointer"></i>
+                </div>
+                <p class="text-sm font-bold text-gray-900 mb-1" id="likes-${p.id}">${(p.likes||0).toLocaleString()} likes</p>
+                <p class="text-sm text-gray-800"><span class="font-bold">${p.user}</span> ${p.caption||''}</p>
+            </div>
+        </div>`).join('');
+}
+
+window.toggleLike = async (postId) => {
+    const username = window.currentUser?.username||'';
+    const key = 'pawmunity_likes_'+username;
+    const liked = JSON.parse(localStorage.getItem(key)||'[]');
+    const isLiked = liked.includes(postId);
+    const post = window.cachedPosts.find(p=>p.id===postId);
+    if(!post) return;
+    const newLikes = isLiked ? (post.likes||0)-1 : (post.likes||0)+1;
+    post.likes = newLikes;
+    if(isLiked) liked.splice(liked.indexOf(postId),1);
+    else { liked.push(postId); window.showToast('<i class="fa-solid fa-heart text-red-500 text-6xl drop-shadow-lg"></i>'); }
+    localStorage.setItem(key, JSON.stringify(liked));
+    const heart = document.getElementById('heart-'+postId);
+    const likesEl = document.getElementById('likes-'+postId);
+    if(heart) { heart.className=`fa-${isLiked?'regular text-gray-700':'solid text-red-500'} fa-heart text-2xl group-hover:scale-110 transition-transform`; }
+    if(likesEl) likesEl.textContent = newLikes.toLocaleString()+' likes';
+    try { await db.collection('posts').doc(postId).update({ likes: firebase.firestore.FieldValue.increment(isLiked?-1:1) }); } catch(e) {}
+};
+
+window.openCreatePostModal = () => {
+    if(!window.currentUser) return;
+    const modal=document.getElementById('create-post-modal');
+    modal.classList.remove('hidden');
+    setTimeout(()=>document.getElementById('create-post-panel')?.classList.remove('translate-y-full'),10);
+};
+window.closeCreatePostModal = () => {
+    document.getElementById('create-post-panel')?.classList.add('translate-y-full');
+    setTimeout(()=>document.getElementById('create-post-modal').classList.add('hidden'),300);
+};
+window.submitNewPost = async () => {
+    const imgUrl = document.getElementById('cp-img').value;
+    const caption = document.getElementById('cp-caption').value.trim();
+    if(!imgUrl && !caption) return;
+    const btn = document.getElementById('cp-btn');
+    btn.innerHTML='<span class="spinner"></span> Sharing…'; btn.disabled=true;
+    const u = window.currentUser;
+    try {
+        await db.collection('posts').add({
+            user: u.username, avatar: u.username, image: imgUrl, caption,
+            likes: 0, uid: u.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        document.getElementById('cp-caption').value='';
+        document.getElementById('cp-img').value='';
+        document.getElementById('cloud-btn-text').textContent='Upload Photo';
+        const uploadBtn=document.getElementById('cloud-upload-btn');
+        uploadBtn.className='cloud-upload-btn';
+        uploadBtn.innerHTML='<i class="fa-solid fa-cloud-arrow-up text-lg"></i> <span id="cloud-btn-text">Upload Photo</span>';
+        uploadBtn.onclick=()=>window.openCloudinaryWidget();
+        cloudinaryWidget=null;
+        window.closeCreatePostModal();
+        window.showToast('<i class="fa-solid fa-paper-plane text-blue-500 text-5xl"></i><p class="font-bold mt-2">Post shared!</p>');
+    } catch(e) {
+        window.showToast(`<i class="fa-solid fa-circle-exclamation text-red-500 text-4xl"></i><p class="text-sm font-bold mt-2">${e.message}</p>`, 3000);
+    }
+    btn.innerHTML='Share Post <i class="fa-solid fa-paper-plane"></i>'; btn.disabled=false;
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  SHOP
+// ═══════════════════════════════════════════════════════════════
+window.filterShop = (cat, btn) => {
+    window._shopFilter = cat;
+    document.querySelectorAll('.shop-tab').forEach(b => b.classList.remove('tab-active','text-white'));
+    if(btn) btn.classList.add('tab-active');
+    renderShop();
+};
+function renderShop() {
+    const c=document.getElementById('shop-container'); if(!c) return;
+    let items = window.cachedShop.length ? [...window.cachedShop] : [...SEED_SHOP];
+    if(window._shopFilter!=='all') items=items.filter(i=>i.category===window._shopFilter);
+    if(!items.length) { c.innerHTML='<div class="col-span-2 text-center py-8 text-gray-400 text-sm">No pets in this category.</div>'; return; }
+    c.innerHTML=items.map(p=>`
+        <div onclick="window.openPetModal('${p.id||p.name}')" class="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow fade-up">
+            <div class="relative"><img src="${p.img}" class="w-full h-40 object-cover" loading="lazy" onerror="this.style.background='#f3f4f6'">
+            <span class="absolute top-2 left-2 bg-black/60 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">${p.tag}</span></div>
+            <div class="p-3"><h3 class="font-bold text-gray-900 text-sm">${p.name}</h3><p class="text-xs text-gray-400">${p.breed} · ${p.age}</p>
+            <p class="font-bold text-pink-500 text-sm mt-1">${p.price}</p></div>
+        </div>`).join('');
+}
+window.openPetModal = (id) => {
+    const p = window.cachedShop.find(i=>i.id===id||i.name===id) || SEED_SHOP.find(i=>i.name===id);
+    if(!p) return;
+    window._currentPetId = p.id||p.name;
+    document.getElementById('pet-modal-img').src=p.img;
+    document.getElementById('pet-modal-name').textContent=p.name;
+    document.getElementById('pet-modal-price').textContent=p.price;
+    document.getElementById('pet-modal-breed').textContent=`${p.breed} · ${p.age}`;
+    document.getElementById('pet-modal-desc').textContent=p.desc;
+    document.getElementById('pet-modal-tag').textContent=p.tag;
+    document.getElementById('pet-modal-loc').querySelector('span').textContent=p.location;
+    const modal=document.getElementById('pet-modal'); modal.classList.remove('hidden');
+    setTimeout(()=>document.getElementById('pet-panel')?.classList.remove('translate-y-full'),10);
+};
+window.closePetModal=()=>{ document.getElementById('pet-panel')?.classList.add('translate-y-full'); setTimeout(()=>document.getElementById('pet-modal').classList.add('hidden'),300); };
+
+// ═══════════════════════════════════════════════════════════════
+//  PRODUCTS
+// ═══════════════════════════════════════════════════════════════
+window.filterProducts = (cat, btn) => {
+    window._prodFilter = cat;
+    document.querySelectorAll('.prod-tab').forEach(b => b.classList.remove('tab-active'));
+    if(btn) btn.classList.add('tab-active');
+    renderProducts();
+};
+function renderProducts() {
+    const c=document.getElementById('products-container'); if(!c) return;
+    let items = window.cachedProducts.length ? [...window.cachedProducts] : [...SEED_PRODUCTS];
+    if(window._prodFilter!=='all') items=items.filter(i=>i.category===window._prodFilter);
+    if(!items.length) { c.innerHTML='<div class="col-span-2 text-center py-8 text-gray-400 text-sm">No products in this category.</div>'; return; }
+    c.innerHTML=items.map(p=>`
+        <div onclick="window.openProductModal('${p.id||p.name}')" class="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow fade-up">
+            <div class="relative"><img src="${p.img}" class="w-full h-36 object-cover" loading="lazy">
+            ${p.originalPrice?`<span class="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">SALE</span>`:''}
+            </div>
+            <div class="p-3"><h3 class="font-bold text-gray-900 text-xs leading-tight">${p.name}</h3>
+            <div class="flex items-center gap-1 mt-1"><i class="fa-solid fa-star text-yellow-400 text-[10px]"></i><span class="text-[10px] text-gray-500">${p.rating}</span></div>
+            <p class="font-bold text-purple-600 text-sm mt-1">${p.price}</p></div>
+        </div>`).join('');
+}
+window.openProductModal=(id)=>{
+    const p=window.cachedProducts.find(i=>i.id===id||i.name===id)||SEED_PRODUCTS.find(i=>i.name===id);
+    if(!p) return;
+    window._currentProdId=p.id||p.name;
+    document.getElementById('prod-modal-img').src=p.img;
+    document.getElementById('prod-modal-name').textContent=p.name;
+    document.getElementById('prod-modal-price').textContent=p.price;
+    document.getElementById('prod-modal-original').textContent=p.originalPrice||'';
+    document.getElementById('prod-modal-rating').textContent=`${p.rating} (${p.reviews} reviews)`;
+    document.getElementById('prod-modal-desc').textContent=p.desc;
+    const modal=document.getElementById('product-modal'); modal.classList.remove('hidden');
+    setTimeout(()=>document.getElementById('product-panel')?.classList.remove('translate-y-full'),10);
+};
+window.closeProductModal=()=>{ document.getElementById('product-panel')?.classList.add('translate-y-full'); setTimeout(()=>document.getElementById('product-modal').classList.add('hidden'),300); };
+
+// ═══════════════════════════════════════════════════════════════
+//  CART
+// ═══════════════════════════════════════════════════════════════
+window.buyAction = (type) => {
+    if(type==='product') {
+        const p=window.cachedProducts.find(i=>i.id===window._currentProdId||i.name===window._currentProdId)||SEED_PRODUCTS.find(i=>i.name===window._currentProdId);
+        if(!p) return;
+        const existing=window.cart.find(i=>i.name===p.name);
+        if(existing) existing.qty=(existing.qty||1)+1;
+        else window.cart.push({...p, qty:1});
+        localStorage.setItem('pawmunity_cart',JSON.stringify(window.cart));
+        updateCartBadge();
+        window.closeProductModal();
+        window.showToast('<i class="fa-solid fa-bag-shopping text-purple-500 text-5xl"></i><p class="font-bold mt-2">Added to cart!</p>');
+    } else {
+        window.closePetModal();
+        window.navigateTo('messages');
+    }
+};
+function updateCartBadge() {
+    const count=window.cart.reduce((s,i)=>s+(i.qty||1),0);
+    ['cart-badge','cart-badge-sidebar'].forEach(id=>{
+        const el=document.getElementById(id); if(!el) return;
+        el.textContent=count;
+        count>0 ? el.classList.remove('hidden') : el.classList.add('hidden');
+    });
+}
+window.openCart=()=>{
+    renderCartItems();
+    const modal=document.getElementById('cart-modal'); modal.classList.remove('hidden');
+    setTimeout(()=>document.getElementById('cart-panel')?.classList.remove('translate-x-full'),10);
+};
+window.closeCart=()=>{ document.getElementById('cart-panel')?.classList.add('translate-x-full'); setTimeout(()=>document.getElementById('cart-modal').classList.add('hidden'),300); };
+function renderCartItems() {
+    const c=document.getElementById('cart-items-container');
+    if(!window.cart.length) { c.innerHTML='<p class="text-center text-gray-400 mt-10">Your cart is empty</p>'; document.getElementById('cart-total').textContent='$0.00'; return; }
+    const total=window.cart.reduce((s,i)=>s+i.numPrice*(i.qty||1),0);
+    c.innerHTML=window.cart.map((item,idx)=>`
+        <div class="flex items-center gap-3 py-3 border-b border-gray-100">
+            <img src="${item.img}" class="w-14 h-14 rounded-xl object-cover">
+            <div class="flex-1"><p class="font-semibold text-sm text-gray-800 leading-tight">${item.name}</p>
+            <p class="text-xs text-gray-500 mt-0.5">$${item.numPrice} × ${item.qty||1}</p></div>
+            <button onclick="window.removeFromCart(${idx})" class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-red-50"><i class="fa-solid fa-trash text-gray-400 text-xs hover:text-red-400"></i></button>
+        </div>`).join('');
+    document.getElementById('cart-total').textContent='$'+total.toFixed(2);
+}
+window.removeFromCart=(idx)=>{
+    window.cart.splice(idx,1);
+    localStorage.setItem('pawmunity_cart',JSON.stringify(window.cart));
+    updateCartBadge();
+    renderCartItems();
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  VETS
+// ═══════════════════════════════════════════════════════════════
+window.filterVetCat=(cat,btn)=>{
+    window._vetCatFilter=cat;
+    document.querySelectorAll('.vet-cat-tab').forEach(b=>b.classList.remove('tab-active'));
+    if(btn) btn.classList.add('tab-active');
+    renderVets();
+};
+window.sortVets=(sort)=>{
+    window._vetSort=sort;
+    document.querySelectorAll('.vet-sort-btn').forEach(b=>{ b.classList.remove('bg-blue-500','text-white','border-blue-500'); });
+    document.querySelectorAll('.vet-sort-btn').forEach(b=>{ if(b.getAttribute('onclick')?.includes(`'${sort}'`)) b.classList.add('bg-blue-500','text-white','border-blue-500'); });
+    renderVets();
+};
+function renderVets() {
+    const c=document.getElementById('vets-container'); if(!c) return;
+    let vets=[...window.cachedVets];
+    if(window._vetCatFilter!=='all') vets=vets.filter(v=>v.category===window._vetCatFilter);
+    if(window._vetSort==='distance') vets.sort((a,b)=>a.distance-b.distance);
+    if(window._vetSort==='rating')   vets.sort((a,b)=>b.rating-a.rating);
+    if(window._vetSort==='fee')      vets.sort((a,b)=>a.fee-b.fee);
+    if(!vets.length) { c.innerHTML='<div class="text-center py-8 text-gray-400 text-sm">No vets in this category.</div>'; return; }
+    c.innerHTML=vets.map(vet=>`
+        <div class="flex gap-4 bg-white/50 border border-white rounded-xl p-4 shadow-sm hover:bg-white/80 transition-all hover:shadow-md fade-up">
+            <div class="relative flex-shrink-0"><img src="${vet.img}" class="w-16 h-16 rounded-xl object-cover"><div class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-white ${vet.statusColor}"></div></div>
+            <div class="flex-1 min-w-0">
+                <div class="flex justify-between items-start"><div><h3 class="font-bold text-gray-900 leading-tight">${vet.name}</h3><p class="text-xs text-gray-500">${vet.specialty} · ${vet.clinic}</p></div>
+                <span class="font-bold text-gray-900 text-sm ml-2">$${vet.fee}</span></div>
+                <div class="flex items-center gap-3 text-xs mt-1 text-gray-600">
+                    <span><i class="fa-solid fa-star text-yellow-400"></i> ${vet.rating} (${vet.reviews})</span>
+                    <span><i class="fa-solid fa-location-dot text-blue-400"></i> ${vet.distance}mi</span>
+                    <span class="text-green-600 font-medium">${vet.status}</span>
+                </div>
+                <p class="text-xs text-gray-500 mt-1 leading-relaxed line-clamp-1">${vet.bio}</p>
+                <button onclick="window.openBookingModal('${vet.id}')" class="mt-2 bg-black text-white text-xs font-bold py-2 px-4 rounded-lg hover:bg-gray-800 transition">📅 Book</button>
+            </div>
+        </div>`).join('');
+}
+window.openBookingModal=(vetId)=>{
+    const vet=window.cachedVets.find(v=>v.id===vetId); if(!vet) return;
+    window._currentVetId=vetId;
+    document.getElementById('booking-vet-name').innerText=vet.name;
+    document.getElementById('booking-fee').innerText='$'+vet.fee;
+    document.getElementById('booking-slots').innerHTML=vet.slots.map(slot=>`<button onclick="window.selectSlot(this)" class="slot-btn py-2 rounded-lg border border-gray-200 text-xs font-semibold hover:border-blue-500 transition">${slot}</button>`).join('');
+    document.getElementById('booking-modal').classList.remove('hidden');
+    setTimeout(()=>document.getElementById('booking-panel')?.classList.remove('translate-y-full'),10);
+};
+window.closeBookingModal=()=>{ document.getElementById('booking-panel')?.classList.add('translate-y-full'); setTimeout(()=>document.getElementById('booking-modal').classList.add('hidden'),300); };
+window.selectSlot=(btn)=>{ document.querySelectorAll('.slot-btn').forEach(b=>{b.classList.remove('bg-blue-500','text-white','border-blue-500');}); btn.classList.add('bg-blue-500','text-white','border-blue-500'); };
+window.confirmBooking=async()=>{
+    const selectedSlot=document.querySelector('.slot-btn.bg-blue-500');
+    if(!selectedSlot) { window.showToast('<p class="text-sm font-bold">Please select a time slot</p>',1500); return; }
+    const vet=window.cachedVets.find(v=>v.id===window._currentVetId);
+    const u=window.currentUser;
+    window.closeBookingModal();
+    // Save to Firestore
+    try {
+        await db.collection('bookings').add({
+            userId:u.uid, username:u.username, email:u.email,
+            vetId:window._currentVetId, vetName:vet?.name||'',
+            slot:selectedSlot.textContent, fee:vet?.fee||0,
+            createdAt:firebase.firestore.FieldValue.serverTimestamp(), status:'confirmed'
+        });
+    } catch(e) {}
+    // Send confirmation email
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+        to_name: u.firstName||u.username, to_email: u.email,
+        vet_name: vet?.name||'', slot: selectedSlot.textContent,
+        fee: '$'+(vet?.fee||0), clinic: vet?.clinic||''
+    }).catch(()=>{});
+    window.showToast('<i class="fa-solid fa-calendar-check text-green-500 text-5xl"></i><p class="font-bold mt-2 text-gray-800">Appointment Booked!</p><p class="text-xs text-gray-400 mt-1">Confirmation email sent</p>', 3000);
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  MESSAGES
+// ═══════════════════════════════════════════════════════════════
+const MOCK_MSGS=[
+    {name:"Luna",msg:"Hey! Is Bella still available?",time:"now",unread:true},
+    {name:"Max",msg:"Liked your message",time:"1h",unread:false},
+    {name:"Farmer",msg:"How many goats do you have?",time:"3h",unread:true},
+    {name:"DrSarah",msg:"Your appointment is confirmed!",time:"5h",unread:false},
+];
+function renderMessages() {
+    const c=document.getElementById('messages-container'); if(!c) return;
+    c.innerHTML=MOCK_MSGS.map(m=>`
+        <div onclick="window.openChat('${m.name}','${m.msg}')" class="flex items-center gap-3 p-3 hover:bg-white/50 cursor-pointer active:bg-gray-100 rounded-lg mx-2 mt-1">
+            <div class="relative"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${m.name}" class="w-12 h-12 rounded-full border border-gray-200">${m.unread?'<div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>':''}</div>
+            <div class="flex-1 min-w-0"><h4 class="text-sm ${m.unread?'font-bold':'font-semibold'}">${m.name}</h4><div class="flex gap-1 text-xs text-gray-500"><p class="truncate">${m.msg}</p><span class="whitespace-nowrap">· ${m.time}</span></div></div>
+            ${m.unread?'<div class="w-2 h-2 bg-blue-500 rounded-full"></div>':''}
+        </div>`).join('');
+}
+window.openChat=(name,lastMsg='')=>{
+    document.getElementById('msg-list-view').classList.add('hidden');
+    const tv=document.getElementById('msg-thread-view');
+    tv.classList.remove('hidden'); tv.classList.add('flex');
+    document.getElementById('thread-name').innerText=name;
+    document.getElementById('thread-avatar').src=`https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`;
+    document.getElementById('thread-messages').innerHTML=`<div class="flex justify-start items-end gap-2"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${name}" class="w-7 h-7 rounded-full"><div class="bg-white py-2 px-3 rounded-2xl rounded-bl-none text-sm shadow-sm max-w-[75%]">${lastMsg||'Hey there! 👋'}</div></div>`;
+};
+window.closeChat=()=>{ const tv=document.getElementById('msg-thread-view'); tv.classList.add('hidden'); tv.classList.remove('flex'); document.getElementById('msg-list-view').classList.remove('hidden'); };
+window.sendDM=()=>{
+    const input=document.getElementById('dm-input'); if(!input.value.trim()) return;
+    const thread=document.getElementById('thread-messages');
+    thread.innerHTML+=`<div class="flex justify-end mt-3"><div class="bg-blue-500 text-white py-2 px-3 rounded-2xl rounded-br-none text-sm shadow-sm max-w-[75%]">${input.value}</div></div>`;
+    input.value=''; thread.scrollTop=thread.scrollHeight;
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  SEARCH
+// ═══════════════════════════════════════════════════════════════
+function renderSearchRecent() {
+    const c=document.getElementById('search-recent-items'); if(!c) return;
+    const users=['max_the_beagle','luna_the_cat','farmer_marcus','dr_sarah_vet'];
+    c.innerHTML=users.map(u=>`<div onclick="window.navigateTo('home')" class="flex items-center gap-3 cursor-pointer hover:bg-white/40 p-2 rounded-lg transition"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${u}" class="w-10 h-10 rounded-full border border-gray-200"><p class="font-semibold text-sm text-gray-900">${u}</p><i class="fa-solid fa-arrow-up-left text-gray-300 ml-auto rotate-90"></i></div>`).join('');
+}
+window.handleSearch=(q)=>{
+    document.getElementById('search-recent').classList.toggle('hidden',!!q);
+    document.getElementById('search-results').classList.toggle('hidden',!q);
+    if(!q) return;
+    const posts=window.cachedPosts.filter(p=>p.user.includes(q)||p.caption?.toLowerCase().includes(q.toLowerCase()));
+    const c=document.getElementById('search-results-container'); if(!c) return;
+    if(!posts.length) { c.innerHTML=`<p class="text-sm text-gray-400 text-center py-4">No results for "${q}"</p>`; return; }
+    c.innerHTML=posts.map(p=>`<div class="flex items-center gap-3 p-2 hover:bg-white/40 rounded-lg cursor-pointer"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${p.avatar||p.user}" class="w-10 h-10 rounded-full border border-gray-200"><div><p class="font-semibold text-sm">${p.user}</p><p class="text-xs text-gray-500 truncate">${p.caption||''}</p></div>${p.image?`<img src="${p.image}" class="w-10 h-10 rounded-lg object-cover ml-auto">`:''}</div>`).join('');
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  STATIC RENDERS
+// ═══════════════════════════════════════════════════════════════
+function renderStories() {
+    const c=document.getElementById('stories-container');
+    const names=["Rex","Luna","Coco","Max","Buddy","Rocky","Milo","Daisy","Charlie"];
+    if(c) c.innerHTML=names.map(n=>`<div class="flex flex-col items-center gap-1 cursor-pointer group flex-shrink-0"><div class="w-[60px] h-[60px] rounded-full p-[2px] story-ring group-hover:scale-105 transition-transform"><div class="w-full h-full rounded-full border-2 border-white bg-white overflow-hidden"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${n}" class="w-full h-full object-cover"></div></div><span class="text-[11px] text-gray-700 truncate w-16 text-center font-medium">${n}</span></div>`).join('');
+}
+function renderExplore() {
+    const html=EXPLORE_IMAGES.map(url=>`<div class="aspect-square bg-gray-100 relative group cursor-pointer overflow-hidden"><img src="${url}" class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500" loading="lazy" onerror="this.style.display='none'"></div>`).join('');
+    ['explore-grid','profile-grid'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=html; });
+}
+function renderSuggestions() {
+    const c=document.getElementById('suggestions-container');
+    const users=[{name:"dr_dolittle",info:"Popular · Vet"},{name:"waggy_tails",info:"New member"},{name:"goat_farm_co",info:"Farmer"},{name:"horse_lover_jen",info:"Equestrian"}];
+    if(c) c.innerHTML=users.map(u=>`<div class="flex items-center justify-between p-2 rounded-lg hover:bg-white/50 cursor-pointer"><div class="flex items-center gap-3"><img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${u.name}" class="w-9 h-9 rounded-full shadow-sm border border-gray-100"><div class="text-xs"><div class="font-bold text-gray-800">${u.name}</div><div class="text-gray-500">${u.info}</div></div></div><button class="text-xs font-bold text-blue-500 hover:text-blue-700 bg-blue-50 px-3 py-1 rounded-full transition">Follow</button></div>`).join('');
+}
+function updateProfilePage() {
+    if(!window.currentUser) return;
+    const u=window.currentUser;
+    const avatarUrl=`https://api.dicebear.com/7.x/avataaars/svg?seed=${u.username}`;
+    document.getElementById('profile-page-avatar').src=avatarUrl;
+    document.getElementById('profile-page-username').innerText=u.username;
+    ['profile-page-name','profile-page-name-mob'].forEach(id=>{const el=document.getElementById(id);if(el) el.innerText=`${u.firstName||''} ${u.lastName||''}`.trim();});
+    const bioText=(u.role||'user').charAt(0).toUpperCase()+(u.role||'user').slice(1)+' · Pawmunity Member';
+    ['profile-page-bio','profile-page-bio-mob'].forEach(id=>{const el=document.getElementById(id);if(el) el.innerText=bioText;});
+    const myPosts=window.cachedPosts.filter(p=>p.user===u.username);
+    const grid=document.getElementById('profile-grid');
+    const emptyMsg=document.getElementById('profile-empty-msg');
+    if(grid) {
+        if(!myPosts.length) { grid.innerHTML=''; if(emptyMsg) emptyMsg.style.display='block'; }
+        else { if(emptyMsg) emptyMsg.style.display='none'; grid.innerHTML=myPosts.map(p=>`<div class="aspect-square bg-gray-100 relative group cursor-pointer overflow-hidden"><img src="${p.image}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"><div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-3"><span><i class="fa-solid fa-heart mr-1"></i>${p.likes||0}</span></div></div>`).join(''); }
+    }
+    const countEl=document.getElementById('profile-post-count'); if(countEl) countEl.textContent=myPosts.length;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BOOT
+// ═══════════════════════════════════════════════════════════════
+function startApp() {
+    // Show only signup page until auth state resolves
+    document.querySelectorAll('.page-section').forEach(p=>p.classList.add('hidden'));
+    document.getElementById('page-signup').classList.remove('hidden');
+    document.getElementById('app-sidebar').classList.add('hidden');
+    document.getElementById('mobile-dock').classList.add('hidden');
+    document.getElementById('mobile-header').classList.add('hidden');
+}
+// onAuthStateChanged handles everything — startApp is the fallback if no user
+</script>
+</body>
+</html>
